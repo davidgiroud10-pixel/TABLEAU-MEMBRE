@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LCT | Dashboard Business VIP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0f172a; color: #e2e8f0; font-family: 'Inter', sans-serif; }
+        .card { background-color: #1e293b; border: 1px solid #334155; border-radius: 12px; }
+        .input-style { background: #0f172a; border: 1px solid #334155; padding: 10px; border-radius: 8px; color: white; outline: none; font-size: 13px; width: 100%; transition: 0.3s; }
+        .input-style:focus { border-color: #3b82f6; }
+        
+        .cat-Broker { border-left: 4px solid #3b82f6; } 
+        .cat-Abonnement { border-left: 4px solid #a855f7; } 
+        .cat-Formation { border-left: 4px solid #eab308; } 
+        .cat-VIP { border-left: 4px solid #ec4899; } 
+        .cat-Divers { border-left: 4px solid #94a3b8; }
+        
+        .filter-btn { padding: 6px 16px; border-radius: 20px; font-size: 12px; font-weight: bold; transition: 0.3s; border: 1px solid #334155; color: #94a3b8; background: transparent; cursor: pointer; }
+        .filter-btn.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+        
+        #editModal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.8); z-index: 50; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+        .modal-content { background: #1e293b; border: 1px solid #334155; width: 90%; max-width: 500px; border-radius: 16px; padding: 24px; }
+        
+        .badge-expired { background-color: #ef4444; color: white; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 900; animation: pulse 2s infinite; }
+        .badge-inactif { background-color: #475569; color: #cbd5e1; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 900; }
+        .row-inactif { opacity: 0.4; filter: grayscale(50%); transition: 0.3s; }
+        .row-inactif:hover { opacity: 0.8; filter: grayscale(0%); }
+        
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+<div class="max-w-7xl mx-auto">
+    <div class="flex flex-col items-center mb-10">
+        <h1 class="text-4xl font-black tracking-tighter text-blue-400 italic text-center uppercase">Le Coin Trader</h1>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+        <div class="card p-4 text-center"><p class="text-slate-400 text-xs uppercase font-bold">Membres affichés</p><p id="stat-total" class="text-2xl font-black text-white">0</p></div>
+        <div class="card p-4 text-center border-b-4 border-green-500"><p class="text-slate-400 text-xs uppercase font-bold">Total Montants</p><p id="stat-depot" class="text-2xl font-black text-green-400">0€</p></div>
+        <div class="card p-4 text-center border-b-4 border-blue-500"><p class="text-slate-400 text-xs uppercase font-bold">Total Comms</p><p id="stat-comm" class="text-2xl font-black text-blue-400">0€</p></div>
+        <div class="card p-4 text-center border-b-4 border-red-500">
+            <p class="text-slate-400 text-xs uppercase font-bold">Relances Abos (Actifs)</p>
+            <p id="stat-alert" class="text-2xl font-black text-red-400">0</p>
+        </div>
+    </div>
+
+    <div class="card p-6 mb-8 shadow-2xl">
+        <form id="memberForm" class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-8 gap-3">
+            <input type="text" id="nom" placeholder="Nom" class="input-style" required>
+            <select id="categorie" class="input-style" onchange="autoFillDates('add')">
+                <option value="Broker">Broker</option>
+                <option value="Abonnement">Abonnement</option>
+                <option value="Formation">Formation</option>
+                <option value="VIP">Essai VIP</option>
+                <option value="Divers">Divers</option>
+            </select>
+            <input type="text" id="det" placeholder="Détails" class="input-style">
+            <input type="text" id="depot" placeholder="Montant (€)" class="input-style">
+            <input type="text" id="comm" placeholder="Comm (€)" class="input-style">
+            <input type="date" id="date" class="input-style" title="Date d'entrée">
+            <input type="date" id="renouv" class="input-style" title="Date de renouvellement">
+            <button type="submit" class="bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-lg text-[10px] uppercase transition">Ajouter</button>
+        </form>
+    </div>
+
+    <div class="flex flex-wrap gap-2 mb-4">
+        <button onclick="setFilter('All')" class="filter-btn active" id="btn-All">Tous</button>
+        <button onclick="setFilter('Broker')" class="filter-btn" id="btn-Broker">Broker</button>
+        <button onclick="setFilter('Abonnement')" class="filter-btn" id="btn-Abonnement">Abonnement</button>
+        <button onclick="setFilter('VIP')" class="filter-btn" id="btn-VIP">Essai VIP</button>
+        <button onclick="setFilter('Formation')" class="filter-btn" id="btn-Formation">Formation</button>
+        <button onclick="setFilter('Divers')" class="filter-btn" id="btn-Divers">Divers</button>
+    </div>
+
+    <div class="card overflow-hidden shadow-2xl">
+        <table class="w-full text-left text-xs md:text-sm">
+            <thead class="bg-slate-800/80 text-slate-500 uppercase tracking-widest text-[10px]">
+                <tr>
+                    <th class="p-5">Membre</th><th class="p-5">Catégorie</th><th class="p-5">Montant</th><th class="p-5">Comm.</th><th class="p-5">Entrée</th><th class="p-5">Renouv.</th><th class="p-5 text-right">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody" class="divide-y divide-slate-700/50"></tbody>
+        </table>
+    </div>
+</div>
+
+<div id="editModal">
+    <div class="modal-content shadow-2xl">
+        <h2 class="text-xl font-black text-blue-400 uppercase italic mb-6">Modifier Membre</h2>
+        <div class="grid grid-cols-1 gap-4">
+            <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Nom</label><input type="text" id="editNom" class="input-style"></div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Catégorie</label>
+                    <select id="editCat" class="input-style" onchange="autoFillDates('edit')">
+                        <option value="Broker">Broker</option><option value="Abonnement">Abonnement</option><option value="Formation">Formation</option><option value="VIP">Essai VIP</option><option value="Divers">Divers</option>
+                    </select>
+                </div>
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Détails</label><input type="text" id="editDet" class="input-style"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Montant (€)</label><input type="text" id="editDepot" class="input-style"></div>
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Commission (€)</label><input type="text" id="editComm" class="input-style"></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Date Entrée</label><input type="date" id="editDate" class="input-style" onchange="autoFillDates('edit')"></div>
+                <div><label class="text-[10px] uppercase font-bold text-slate-500 ml-1">Renouvellement</label><input type="date" id="editRenouv" class="input-style"></div>
+            </div>
+        </div>
+        <div class="flex gap-3 mt-8">
+            <button onclick="closeModal()" class="flex-1 bg-slate-700 text-white font-bold py-3 rounded-xl uppercase text-xs">Annuler</button>
+            <button onclick="saveEdit()" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl uppercase text-xs">Enregistrer</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let members = JSON.parse(localStorage.getItem('LCT_Data')) || [];
+let currentFilter = 'All';
+let editIdx = null;
+
+function setFilter(cat) {
+    currentFilter = cat;
+    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+    document.getElementById('btn-' + cat).classList.add('active');
+    render();
+}
+
+function clean(v) { return parseFloat(String(v).replace(/[^\d.-]/g, '')) || 0; }
+
+function addOneMonth(dateStr) {
+    if(!dateStr) return '';
+    let d = new Date(dateStr);
+    d.setMonth(d.getMonth() + 1);
+    return d.toISOString().split('T')[0];
+}
+
+function autoFillDates(mode) {
+    const cat = document.getElementById(mode === 'edit' ? 'editCat' : 'categorie').value;
+    const dateInput = document.getElementById(mode === 'edit' ? 'editDate' : 'date');
+    const renouvInput = document.getElementById(mode === 'edit' ? 'editRenouv' : 'renouv');
+
+    if (cat === 'Abonnement') {
+        if (!dateInput.value) {
+            dateInput.value = new Date().toISOString().split('T')[0]; 
+        }
+        if (!renouvInput.value || mode === 'edit') {
+            renouvInput.value = addOneMonth(dateInput.value); 
+        }
+    }
+}
+
+function validateRenewal(i) {
+    if(confirm("Valider le paiement ? 1 mois sera ajouté au cycle de ce membre.")) {
+        let baseDate = members[i].renouv || new Date().toISOString().split('T')[0];
+        members[i].renouv = addOneMonth(baseDate); 
+        render();
+    }
+}
+
+function toggleStatus(i) {
+    if(members[i].status === 'inactif') {
+        members[i].status = 'actif';
+    } else {
+        if(confirm("Suspendre ce membre ?")) {
+            members[i].status = 'inactif';
+        }
+    }
+    render();
+}
+
+function render() {
+    const body = document.getElementById('tableBody');
+    const today = new Date().toISOString().split('T')[0];
+    let totalD = 0, totalC = 0, alerts = 0, visibleCount = 0;
+    body.innerHTML = '';
+    
+    members.forEach((m, i) => {
+        if (!m.status) m.status = 'actif';
+        if(currentFilter !== 'All' && m.cat !== currentFilter) return;
+        
+        const isActif = m.status === 'actif';
+        const isAbo = m.cat === 'Abonnement';
+        const isExpired = isAbo && isActif && m.renouv && m.renouv < today; 
+        
+        totalD += clean(m.depot);
+        totalC += clean(m.comm);
+        if(isExpired) alerts++;
+        visibleCount++;
+
+        let catDisplay = `<span class="px-2 py-1 rounded bg-slate-900 text-slate-400 font-bold text-[10px]">${m.cat.toUpperCase()}</span>`;
+        if (isAbo) {
+            catDisplay = `<span class="px-2 py-1 rounded bg-purple-900/50 text-purple-300 font-bold text-[10px] border border-purple-500/30">ABONNEMENT</span><div class="text-[9px] text-purple-400 font-bold mt-1 tracking-wider">🔄 CYCLE MENSUEL</div>`;
+        }
+        if (!isActif) { catDisplay += `<div class="mt-2"><span class="badge-inactif">INACTIF</span></div>`; }
+
+        const rowClasses = `cat-${m.cat} transition ${isActif ? 'hover:bg-slate-800/60' : 'row-inactif'}`;
+
+        body.innerHTML += `
+        <tr class="${rowClasses}">
+            <td class="p-5 font-bold text-white uppercase">${m.nom}<div class="text-[10px] text-slate-500 font-medium italic">${m.det}</div></td>
+            <td class="p-5">${catDisplay}</td>
+            <td class="p-5 text-green-400 font-bold">${clean(m.depot) > 0 ? clean(m.depot).toLocaleString() + "€" : "-"}</td>
+            <td class="p-5 text-blue-400 font-bold">${clean(m.comm) > 0 ? clean(m.comm).toLocaleString() + "€" : "-"}</td>
+            <td class="p-5 text-slate-500">${m.date || '-'}</td>
+            <td class="p-5">
+                <span class="${isExpired ? 'badge-expired' : 'text-slate-300 font-bold'}">${m.renouv || '-'}</span>
+            </td>
+            <td class="p-5 text-right whitespace-nowrap">
+                ${isAbo && isActif ? `<button onclick="validateRenewal(${i})" class="mr-3 bg-green-600/80 text-white px-3 py-1 rounded text-[10px] uppercase font-black hover:bg-green-500 transition shadow-lg shadow-green-500/30">Renouveler 🔄</button>` : ''}
+                <button onclick="toggleStatus(${i})" class="mr-3 text-xl transition hover:scale-110" title="${isActif ? 'Pause' : 'Activer'}">${isActif ? '⏸️' : '▶️'}</button>
+                <button onclick="openEdit(${i})" class="text-blue-500 mr-3 text-lg" title="Modifier">✏️</button>
+                <button onclick="delM(${i})" class="text-slate-600 hover:text-red-500 text-lg" title="Supprimer">✕</button>
+            </td>
+        </tr>`;
+    });
+    
+    document.getElementById('stat-total').innerText = visibleCount;
+    document.getElementById('stat-depot').innerText = totalD.toLocaleString() + "€";
+    document.getElementById('stat-comm').innerText = totalC.toLocaleString() + "€";
+    document.getElementById('stat-alert').innerText = alerts;
+    localStorage.setItem('LCT_Data', JSON.stringify(members));
+}
+
+function openEdit(i) {
+    editIdx = i;
+    const m = members[i];
+    document.getElementById('editNom').value = m.nom;
+    document.getElementById('editCat').value = m.cat;
+    document.getElementById('editDet').value = m.det;
+    document.getElementById('editDepot').value = clean(m.depot) > 0 ? clean(m.depot) : "";
+    document.getElementById('editComm').value = clean(m.comm) > 0 ? clean(m.comm) : "";
+    document.getElementById('editDate').value = m.date || "";
+    document.getElementById('editRenouv').value = m.renouv || "";
+    document.getElementById('editModal').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('editModal').style.display = 'none'; }
+
+function saveEdit() {
+    let subCat = document.getElementById('editCat').value;
+    let subDate = document.getElementById('editDate').value;
+    let subRenouv = document.getElementById('editRenouv').value;
+
+    if (subCat === 'Abonnement' && !subRenouv) {
+        subRenouv = addOneMonth(subDate || new Date().toISOString().split('T')[0]);
+    }
+
+    members[editIdx].nom = document.getElementById('editNom').value;
+    members[editIdx].cat = subCat;
+    members[editIdx].det = document.getElementById('editDet').value;
+    members[editIdx].depot = document.getElementById('editDepot').value;
+    members[editIdx].comm = document.getElementById('editComm').value;
+    members[editIdx].date = subDate;
+    members[editIdx].renouv = subRenouv;
+    
+    closeModal();
+    render();
+}
+
+document.getElementById('memberForm').onsubmit = (e) => {
+    e.preventDefault();
+    let subCat = document.getElementById('categorie').value;
+    let subDate = document.getElementById('date').value;
+    let subRenouv = document.getElementById('renouv').value;
+    if (subCat === 'Abonnement' && !subRenouv) subRenouv = addOneMonth(subDate || new Date().toISOString().split('T')[0]);
+
+    members.unshift({
+        nom: document.getElementById('nom').value, cat: subCat,
+        det: document.getElementById('det').value || '-', depot: document.getElementById('depot').value || "0",
+        comm: document.getElementById('comm').value || "0", date: subDate,
+        renouv: subRenouv, status: 'actif'
+    });
+    setFilter('All');
+    e.target.reset();
+};
+
+window.delM = (i) => { if(confirm("Supprimer ?")) { members.splice(i,1); render(); } };
+render();
+</script>
+</body>
+</html>
